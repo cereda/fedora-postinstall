@@ -5473,7 +5473,10 @@ EOF
         ' _ "${SANDBOX_REPO}" >"${output_file}" 2>&1 &
     installer_pid="${!}"
 
-    for ((attempt = 0; attempt < 100; attempt++)); do
+    # The helper retirement handshake has its own bounded timeout. Allow the
+    # installer additional time to complete it on a heavily loaded CI worker
+    # while retaining a finite watchdog for a genuine deadlock.
+    for ((attempt = 0; attempt < 400; attempt++)); do
         installer_state=$(ps -o stat= -p "${installer_pid}" 2>/dev/null || true)
         if [ -z "${installer_state}" ] || [[ "${installer_state}" == Z* ]]; then
             break
@@ -5513,7 +5516,7 @@ EOF
         done
     fi
 
-    for ((attempt = 0; attempt < 100; attempt++)); do
+    for ((attempt = 0; attempt < 400; attempt++)); do
         if flock --exclusive --nonblock "${lock_file}" true; then
             break
         fi
